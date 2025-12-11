@@ -2,16 +2,23 @@
   <el-container>
     <!-- <el-header>Header</el-header> -->
     <el-header style="font-size: 40px; background-color: rgb(238, 241, 246)"
-      >Quiz后台管理</el-header
-    >
+      >Quiz后台管理
+      <el-button type="danger" size="mini" @click="logout">退出</el-button>
+    </el-header>
     <el-container>
       <el-aside width="200px" style="background-color: rgb(238, 241, 246)">
         <el-menu :default-openeds="['1']">
           <el-submenu index="1">
             <template slot="title">管理选项</template>
             <el-menu-item-group>
-              <el-menu-item index="1-1"><router-link to="/user">用户管理</router-link></el-menu-item>
-              <el-menu-item index="1-2"><router-link to="/question">题目管理</router-link></el-menu-item>
+              <el-menu-item index="1-1"
+                ><router-link to="/user">用户管理</router-link></el-menu-item
+              >
+              <el-menu-item index="1-2"
+                ><router-link to="/question"
+                  >题目管理</router-link
+                ></el-menu-item
+              >
             </el-menu-item-group>
 
             <!-- <el-menu-item-group title="分组2">
@@ -62,7 +69,7 @@
         <el-form :inline="true" :model="formInline" class="demo-form-inline">
           <el-form-item label="用户名">
             <el-input
-              v-model="formInline.user"
+              v-model="formInline.keyword"
               placeholder="请输入用户名"
             ></el-input>
           </el-form-item>
@@ -73,7 +80,7 @@
             </el-select>
           </el-form-item> -->
           <el-form-item>
-            <el-button type="primary" @click="onSubmit">查询</el-button>
+            <el-button type="primary" @click="onSearch">查询</el-button>
           </el-form-item>
 
           <el-form-item>
@@ -82,13 +89,28 @@
         </el-form>
         <!-- 显示的table -->
         <el-table :data="tableData" style="width: 60%">
-          <el-table-column label="日期" width="180">
+          <el-table-column label="序号id" width="180">
             <template slot-scope="scope">
-              <i class="el-icon-time"></i>
-              <span style="margin-left: 10px">{{ scope.row.date }}</span>
+              <!-- <i class="el-icon-time"></i> -->
+              <span style="margin-left: 10px">{{ scope.row.id }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="姓名" width="180">
+
+          <el-table-column label="添加日期" width="280">
+            <template slot-scope="scope">
+              <i class="el-icon-time"></i>
+              <span style="margin-left: 10px">{{ scope.row.updateTime }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="用户名" width="180">
+            <template slot-scope="scope">
+              <!-- <i class="el-icon-time"></i> -->
+              <span style="margin-left: 10px">{{ scope.row.userName }}</span>
+            </template>
+          </el-table-column>
+
+          <!-- <el-table-column label="姓名" width="180">
             <template slot-scope="scope">
               <el-popover trigger="hover" placement="top">
                 <p>姓名: {{ scope.row.name }}</p>
@@ -98,7 +120,8 @@
                 </div>
               </el-popover>
             </template>
-          </el-table-column>
+          </el-table-column> -->
+
           <el-table-column label="操作">
             <template slot-scope="scope">
               <el-button
@@ -109,7 +132,7 @@
               <el-button
                 size="mini"
                 type="danger"
-                @click="handleDelete(scope.$index, scope.row)"
+                @click="handleDelete(scope.row)"
                 >删除</el-button
               >
             </template>
@@ -118,20 +141,30 @@
 
         <br />
         <!-- 分页 -->
-        <el-pagination background layout="prev, pager, next" :total="1000">
+        <el-pagination
+          background
+          layout="prev, pager, next"
+          :page-size="pageSize"
+          :total="total"
+          :current-page="currentPage"
+          @current-change="handlePageChange"
+        >
         </el-pagination>
 
         <!-- 弹出的添加用户的对话框 -->
         <el-dialog title="添加新用户" :visible.sync="dialogFormVisible">
           <el-form :model="form">
             <el-form-item label="用户名" :label-width="formLabelWidth">
-              <el-input v-model="form.name" autocomplete="off"></el-input>
+              <el-input v-model="form.username" autocomplete="off"></el-input>
             </el-form-item>
             <el-form-item label="密码" :label-width="formLabelWidth">
               <el-input v-model="form.password" autocomplete="off"></el-input>
             </el-form-item>
             <el-form-item label="确认密码" :label-width="formLabelWidth">
-              <el-input v-model="form.confirmpassword" autocomplete="off"></el-input>
+              <el-input
+                v-model="form.checkpassword"
+                autocomplete="off"
+              ></el-input>
             </el-form-item>
             <!-- <el-form-item label="活动区域" :label-width="formLabelWidth">
               <el-select v-model="form.region" placeholder="请选择活动区域">
@@ -142,9 +175,8 @@
           </el-form>
           <div slot="footer" class="dialog-footer">
             <el-button @click="dialogFormVisible = false">取 消</el-button>
-            <el-button type="primary" @click="dialogFormVisible = false"
-              >确 定</el-button
-            >
+            <!-- <el-button type="primary" @click="dialogFormVisible = false">确 定</el-button> -->
+            <el-button type="primary" @click="submitUser">确 定</el-button>
           </div>
         </el-dialog>
       </el-main>
@@ -153,20 +185,25 @@
 </template>
 
 <script>
+import axios from "axios";
+
 export default {
   data() {
     return {
       dialogFormVisible: false,
+      pageSize: 5, // 每页显示的条数
+      total: 0, // 总条数
+      currentPage: 1, //首页
 
       form: {
-        name: "",
+        username: "",
         password: "",
-        confirmpassword: ""
+        checkpassword: "",
       },
 
       formInline: {
-        user: "",
-        region: "",
+        keyword: "",
+        // region: "",
       },
       tableData: [
         {
@@ -195,16 +232,102 @@ export default {
   methods: {
     onAddNewUser() {
       this.dialogFormVisible = true;
+      // this.dialogFormVisible = false
     },
     onSubmit() {
       console.log("submit!");
     },
+    submitUser() {
+      console.log("Submitting user:", this.form);
+      axios
+        .post("/register", this.form, {
+          headers: {
+            "Content-Type": "application/json",
+          },
+        })
+        .then((response) => {
+          console.log("user register successfully:", response.data);
+          this.dialogFormVisible = false;
+          this.handlePageChange(this.currentPage);
+        })
+        .catch((error) => {
+          console.error("Error adding question:", error);
+        });
+    },
     handleEdit(index, row) {
       console.log(index, row);
     },
-    handleDelete(index, row) {
-      console.log(index, row);
+    handlePageChange(page) {
+      this.currentPage = page;
+      axios
+        .get(`/users?page=${this.currentPage}&pageSize=${this.pageSize}`)
+        .then((response) => {
+          this.tableData = response.data.data.rows;
+          this.total = response.data.data.total;
+        })
+        .catch((error) => {
+          console.error("Error fetching questions:", error);
+        });
     },
+    onSearch() {
+      // 这里可以添加查询逻辑
+      console.log("Searching for:", this.formInline.keyword);
+      // 例如，调用API获取数据
+      axios
+        .get(`/findUser?keyword=${this.formInline.keyword}`)
+        .then((response) => {
+          this.tableData = response.data.data;
+          console.log("Search results:", response.data);
+          this.total = response.data.data.total;
+        })
+        .catch((error) => {
+          console.error("Error searching questions:", error);
+        });
+    },
+    handleDelete(row) {
+      const id = row.id; // 获取当前用户的 id
+      this.$confirm("此操作将永久删除该用户, 是否继续?", "提示", {
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      })
+        .then(() => {
+          // 调用删除接口（GET 请求）
+          axios
+            .get(`/deleteById?id=${id}`) // 使用 GET 请求传递 id 参数
+            .then((response) => {
+              console.log(response.data);
+              // 删除成功后刷新当前页数据
+              this.handlePageChange(this.currentPage);
+            })
+            .catch((error) => {
+              console.error("Error deleting question:", error);
+              this.$message({
+                type: "error",
+                message: "删除失败，请稍后重试!",
+              });
+            });
+        })
+        .catch(() => {
+          this.$message({
+            type: "info",
+            message: "已取消删除",
+          });
+        });
+    },
+    logout() {
+      // 删除 token
+      localStorage.removeItem("jwt_token");
+      // 跳转到登录页面
+      this.$router.push("/login");
+      this.$message({
+        type: "success",
+        message: "已退出登录",
+      });
+    },
+  },
+  mounted() {
+    this.handlePageChange(1);
   },
 };
 </script>

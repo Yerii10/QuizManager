@@ -68,7 +68,7 @@
         <el-form :inline="true" :model="formInline" class="demo-form-inline">
           <el-form-item label="题目">
             <el-input
-              v-model="formInline.user"
+              v-model="formInline.keyword"
               placeholder="请输入题目关键词"
             ></el-input>
           </el-form-item>
@@ -79,11 +79,11 @@
             </el-select>
           </el-form-item> -->
           <el-form-item>
-            <el-button type="primary" @click="onSubmit">查询</el-button>
+            <el-button type="primary" @click="onSearch">查询</el-button>
           </el-form-item>
 
           <el-form-item>
-            <el-button type="success" @click="onAddNewQuestion"
+            <el-button type="success" @click="dialogFormVisible = true"
               >添加题目</el-button
             >
           </el-form-item>
@@ -102,7 +102,9 @@
               <!-- <p>姓名: {{ scope.row.name }}</p>
                 <p>住址: {{ scope.row.address }}</p> -->
               <div slot="reference" class="name-wrapper">
-                <span style="margin-left: 10px">{{ scope.row.question }}</span>
+                <span style="margin-left: 10px">{{
+                  scope.row.questionText
+                }}</span>
                 <!-- <el-tag size="medium">{{ scope.row.question }}</el-tag> -->
               </div>
               <!-- </el-popover> -->
@@ -133,7 +135,7 @@
               <el-button
                 size="mini"
                 type="danger"
-                @click="handleDelete(scope.$index, scope.row)"
+                @click="handleDelete(scope.row)"
                 >删除</el-button
               >
             </template>
@@ -142,7 +144,14 @@
 
         <br />
         <!-- 分页 -->
-        <el-pagination background layout="prev, pager, next" :total="1000">
+        <el-pagination
+          background
+          layout="prev, pager, next"
+          :page-size="pageSize"
+          :total="total"
+          :current-page="currentPage"
+          @current-change="handlePageChange"
+        >
         </el-pagination>
 
         <!-- 弹出的添加用户的对话框 -->
@@ -176,7 +185,9 @@
           </el-form>
           <div slot="footer" class="dialog-footer">
             <el-button @click="dialogFormVisible = false">取 消</el-button>
-            <el-button type="primary" @click="dialogFormVisible = false"
+            <!-- <el-button type="primary" @click="dialogFormVisible = false"
+              >确 定</el-button> -->
+            <el-button type="primary" @click="onAddNewQuestion"
               >确 定</el-button
             >
           </div>
@@ -187,10 +198,15 @@
 </template>
 
 <script>
+import axios from "axios";
+
 export default {
   data() {
     return {
       dialogFormVisible: false,
+      pageSize: 5,
+      total: 0,
+      currentPage: 1,
 
       form: {
         question: "",
@@ -202,8 +218,7 @@ export default {
       },
 
       formInline: {
-        user: "",
-        region: "",
+        keyword: "",
       },
       tableData: [
         {
@@ -234,8 +249,52 @@ export default {
     };
   },
   methods: {
+    handlePageChange(page) {
+      this.currentPage = page;
+      axios
+        .get(`/questions?page=${this.currentPage}&pageSize=${this.pageSize}`)
+        .then((response) => {
+          this.tableData = response.data.data.qsBeanList;
+          this.total = response.data.data.total;
+        })
+        .catch((error) => {
+          console.error("Error fetching questions:", error);
+        });
+    },
+
+    onSearch() {
+      // 这里可以添加查询逻辑
+      console.log("Searching for:", this.formInline.keyword);
+      // 例如，调用API获取数据
+      axios
+        .get(`/findQuestion?keyword=${this.formInline.keyword}`)
+        .then((response) => {
+          this.tableData = response.data.data;
+          console.log("Search results:", response.data);
+          // this.total = response.data.data.total;
+        })
+        .catch((error) => {
+          console.error("Error searching questions:", error);
+        });
+    },
+
     onAddNewQuestion() {
-      this.dialogFormVisible = true;
+      // this.dialogFormVisible = true;
+      console.log("Submitting question:", this.form);
+      axios
+        .post("/addQuestion", this.form, {
+          headers: {
+            "Content-Type": "application/json",
+          },
+        })
+        .then((response) => {
+          console.log("Question added successfully:", response.data);
+          this.dialogFormVisible = false;
+          this.handlePageChange(this.currentPage);
+        })
+        .catch((error) => {
+          console.error("Error adding question:", error);
+        });
     },
     onSubmit() {
       console.log("submit!");
@@ -243,9 +302,51 @@ export default {
     handleEdit(index, row) {
       console.log(index, row);
     },
-    handleDelete(index, row) {
-      console.log(index, row);
+    handleDelete(row) {
+      const id = row.id; // 获取当前条目的 id
+      this.$confirm("此操作将永久删除该题目, 是否继续?", "提示", {
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      })
+        .then(() => {
+          // 调用删除接口（GET 请求）
+          axios
+            .get(`/delQuestion?id=${id}`) // 使用 GET 请求传递 id 参数
+            .then((response) => {
+              console.log(response.data);
+              // 删除成功后刷新当前页数据
+              this.handlePageChange(this.currentPage);
+            })
+            .catch((error) => {
+              console.error("Error deleting question:", error);
+              this.$message({
+                type: "error",
+                message: "删除失败，请稍后重试!",
+              });
+            });
+        })
+        .catch(() => {
+          this.$message({
+            type: "info",
+            message: "已取消删除",
+          });
+        });
     },
+  },
+  mounted() {
+    this.handlePageChange(1);
+    // axios
+    //   .get("/questions")
+    //   .then((response) => {
+    //     // 假设返回的数据是一个数组
+    //     console.log(response.data.data);
+    //     this.tableData = response.data.data.qsBeanList; // 更新表格数据
+    //     this.total = response.data.data.total;
+    //   })
+    //   .catch((error) => {
+    //     console.error("Error fetching questions:", error);
+    //   });
   },
 };
 </script>
